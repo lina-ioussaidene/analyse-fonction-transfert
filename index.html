@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Analyseur de fonction de transfert</title>
+  <link rel="icon" type="favicon" href="favicon.jpg"/>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Plotly.js CDN -->
+  <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+  <!-- Math.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.11.0/math.min.js"></script>
+  <style>
+    /* Accent custom pour la note exemple */
+    .example-note { background: #fff4db; color: #8a5700; }
+    /* Bannière erreur */
+    .error-banner { background: #fee2e2; color: #991b1b; }
+    /* Table simple pour pôles/zeros */
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-900">
+  <!-- Header -->
+  <header class="bg-white shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex items-center gap-4">
+      <img src="logo ummto.jpeg" alt="Logo UMMTO" class="w-14 h-14 rounded"/>
+      <h1 class="text-xl md:text-2xl font-semibold">
+        Faculté du Génie Électrique et Informatique – Université Mouloud Mammeri Tizi Ouzou
+      </h1>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="max-w-6xl mx-auto px-4 py-6">
+    <!-- Language toggle -->
+    <div class="flex items-center justify-end mb-4">
+      <button id="langToggle" class="px-3 py-2 rounded border border-gray-300 bg-white hover:bg-gray-100 text-sm">
+        English
+      </button>
+    </div>
+
+    <!-- Error banner -->
+    <div id="errorBox" class="error-banner hidden rounded-md px-4 py-3 mb-4 text-sm"></div>
+
+    <!-- Input section -->
+    <section class="bg-white rounded-lg shadow p-4 md:p-6">
+      <h2 id="titleInputs" class="text-lg md:text-xl font-semibold mb-3">Entrée de la fonction de transfert</h2>
+
+      <div class="grid grid-cols-1 gap-3">
+        <label class="block">
+          <span id="labelNumerator" class="block text-sm font-medium mb-1">Numérateur N(s)</span>
+          <input id="numInput" type="text" placeholder="Ex.: s + 2"
+                 class="w-full border border-gray-300 rounded-md px-3 py-3 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"/>
+        </label>
+        <label class="block">
+          <span id="labelDenominator" class="block text-sm font-medium mb-1">Dénominateur D(s)</span>
+          <input id="denInput" type="text" placeholder="Ex.: s^2 + 3s + 2"
+                 class="w-full border border-gray-300 rounded-md px-3 py-3 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"/>
+        </label>
+      </div>
+
+      <!-- Example note -->
+      <div id="exampleNote" class="example-note rounded-md px-4 py-3 mt-3 text-sm">
+        <strong>Exemple :</strong> (s+2)/(s^2+3s+2). Pour les nombres négatifs, utilisez le signe « - » et des parenthèses si besoin : (s-2), -(s+2).
+      </div>
+
+      <div class="mt-4 flex flex-wrap gap-2">
+        <button id="analyzeBtn" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700">
+          Analyser
+        </button>
+        <button id="resetBtn" class="px-4 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300">
+          Réinitialiser
+        </button>
+      </div>
+    </section>
+
+    <!-- Results -->
+    <section class="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Poles/Zeros + Stability -->
+      <div class="bg-white rounded-lg shadow p-4 md:p-6 lg:col-span-1">
+        <h2 id="titleResults" class="text-lg md:text-xl font-semibold mb-3">Résultats</h2>
+
+        <div class="space-y-3">
+          <div>
+            <h3 id="titleZeros" class="font-semibold mb-2">Zéros (racines de N(s))</h3>
+            <ul id="zerosList" class="list-disc pl-5 text-sm mono"></ul>
+          </div>
+
+          <div>
+            <h3 id="titlePoles" class="font-semibold mb-2">Pôles (racines de D(s))</h3>
+            <ul id="polesList" class="list-disc pl-5 text-sm mono"></ul>
+          </div>
+
+          <div class="rounded-md border border-gray-200 p-3">
+            <h3 id="titleStability" class="font-semibold mb-2">Stabilité</h3>
+            <p id="stabilityMsg" class="text-sm"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bode magnitude -->
+      <div class="bg-white rounded-lg shadow p-4 md:p-6 lg:col-span-1">
+        <h2 id="titleBodeMag" class="text-lg md:text-xl font-semibold mb-3">Diagramme de Bode — Gain</h2>
+        <div id="bodeMag" class="w-full h-72"></div>
+      </div>
+
+      <!-- Bode phase -->
+      <div class="bg-white rounded-lg shadow p-4 md:p-6 lg:col-span-1">
+        <h2 id="titleBodePhase" class="text-lg md:text-xl font-semibold mb-3">Diagramme de Bode — Phase</h2>
+        <div id="bodePhase" class="w-full h-72"></div>
+      </div>
+    </section>
+
+    <!-- Nyquist -->
+    <section class="mt-6 bg-white rounded-lg shadow p-4 md:p-6">
+      <h2 id="titleNyquist" class="text-lg md:text-xl font-semibold mb-3">Diagramme de Nyquist</h2>
+      <div id="nyquistPlot" class="w-full h-96"></div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="mt-8 bg-white">
+    <div class="max-w-6xl mx-auto px-4 py-6 text-sm text-gray-600">
+      Développé par Lina Ioussaidene étudiante en automatique
+    </div>
+  </footer>
+  <script src="./script.js"></script>
+</body>
+</html>
